@@ -4,7 +4,7 @@
 // Changed it into a template on 2022.08.19.
 
 #ifndef UTIL_NORMALIZED_
-#define UTIL_NORMALIZED_ 1 
+#define UTIL_NORMALIZED_   
 
 #include <unordered_set>
 #include <unordered_map>
@@ -61,7 +61,7 @@ namespace util
             // This is defined on pointers, it doesn't even look
             // at the Keys.
 
-         hash( ) = default; 
+         hash( ) noexcept = default; 
 
          size_t operator( ) ( const normalized& n ) const 
          {
@@ -71,7 +71,7 @@ namespace util
 
       struct equal_to
       {
-         equal_to( ) = default;
+         equal_to( ) noexcept = default;
 
          bool operator( ) ( const normalized& n1, const normalized& n2 ) const
          {

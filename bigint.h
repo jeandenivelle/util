@@ -1,6 +1,8 @@
 
 // Written by Hans de Nivelle, July 2011.
 // Rewritten summer 2022.
+// In December 2026, I added polymorphic conversion operators,
+// and polymorphic constructors.
 
 #ifndef BIGINT_
 #define BIGINT_   
@@ -150,7 +152,7 @@ public:
    { }
 
 public: 
-   bigint( ) 
+   bigint( ) noexcept
       : sign(1)
    { }
 
@@ -158,9 +160,15 @@ public:
    bigint( int32_t );
    bigint( int64_t );
 
-   bigint( uint16_t );
-   bigint( uint32_t );
-   bigint( uint64_t );
+   template< std::unsigned_integral T > bigint( T t )
+      : sign(1)
+   {
+      while(t)
+      {
+         repr. push_back( t & 0XFFFF );
+         t >>= 16;
+      }
+   }
 
    bigint( std::string_view v, word base = 10 );
 
@@ -275,9 +283,41 @@ public:
    bool iszero( ) const { return repr. size( ) == 0; } 
       // We assume that we are reduced. 
 
-   uint32_t getunsigned( ) const;
+   bool fits_to_unsigned( uint16_t sz ) const;
+   bool fits_to_signed( uint16_t sz ) const;
+      // size in bytes.
 
-   int32_t getsigned( ) const;
+   template< std::integral T > T convert( ) const
+   {
+      if constexpr( std::signed_integral<T> )
+      {
+         if( !fits_to_signed( sizeof(T)) ) 
+            throw std::runtime_error( "convert: number does not fit" );
+      }
+
+      if constexpr( std::unsigned_integral<T> )
+      {
+         if( sign < 0 )
+         {
+            throw std::runtime_error(  
+                              "convert to unsigned: number is negative" );
+         }
+
+         if( !fits_to_unsigned( sizeof(T)) ) 
+            throw std::runtime_error( "convert: number does not fit" ); 
+      }
+
+      T res = 0;
+      uint16_t shift = 0;
+      for( auto w : repr )
+      {  
+         T t = w; 
+         res |= ( t << shift );
+         shift += 16;
+      }
+
+      return sign > 0 ? res : -res;
+   }
 
    double approximation( ) const;
    

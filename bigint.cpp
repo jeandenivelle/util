@@ -21,13 +21,14 @@ namespace
    }
 }
 
+
 bigint::bigint( int16_t x )
 {
    uint16_t u;
    if( x < 0 )
    {
       sign = -1;
-      u = -x;      // It fits because y is unsigned.
+      u = -x;      // It fits because u is unsigned.
    }
    else
    {
@@ -87,39 +88,6 @@ bigint::bigint( int64_t x )
 } 
 
 
-bigint::bigint( uint16_t u )
-   : sign(1) 
-{
-   while(u)
-   {
-      repr. push_back( u & 0XFFFF );
-      u >>= 16;
-   }
-}
-
-
-bigint::bigint( uint32_t u )
-   : sign(1) 
-{
-   while(u)
-   {
-      repr. push_back( u & 0XFFFF );
-      u >>= 16;
-   }
-}
-
-
-bigint::bigint( uint64_t u )
-   : sign(1)
-{
-   while(u)
-   {
-      repr. push_back( u & 0XFFFF );
-      u >>= 16;
-   }
-}
-
-
 bigint::bigint( std::string_view s, word base ) 
    : sign(1)
 {
@@ -147,7 +115,7 @@ bigint::bigint( std::string_view s, word base )
    if( it == s. end( ))
       throw std::invalid_argument( "cannot construct bigint, no digit found" );
 
-   // We treat 16 separately, because it does not need conversion. 
+   // We treat base 16 separately, because it does not need conversion. 
 
    if( base == 16 )
    {
@@ -976,50 +944,36 @@ size_t bigint::hash( ) const
 }
 
 
-uint32_t bigint::getunsigned( ) const
+bool bigint::fits_to_unsigned( uint16_t sz ) const
 {
-   if( repr. size( ) > 2 )
-      throw std::runtime_error( "cannot make unsigned, number is too big" );
-
-   if( sign < 0 )
-      throw std::runtime_error( "cannot make unsigned, number is negative" );
-
-   uint32_t res = 0;
-   uint16_t shift = 0;
-   for( auto w : repr )
-   {
-      res |= ( w << shift ); 
-      shift += 16;
-   }
-   return res; 
+   return sign > 0 && repr. size( ) * sizeof( word ) <= sz; 
 }
 
-int32_t bigint::getsigned( ) const
+
+bool bigint::fits_to_signed( uint16_t sz ) const
 {
-   if( repr. size( ) > 2 )
-      throw std::runtime_error( "cannot make unsigned, number is too big" );
+   if( repr. size( ) * sizeof( word ) != sz )
+      return repr. size( ) * sizeof( word ) < sz; 
 
-   uint32_t u = 0;
-   uint16_t shift = 0;
-   for( auto w : repr )
+   constexpr word firstbit = 0X8000;
+
+   if( repr. back( ) != firstbit )
+      return repr. back( ) < firstbit;
+
+   // A negative number of form 0X8000 ... is still possible.
+
+   if( sign > 0 ) 
+      return false;
+   
+   for( size_t i = 0; i + 1 != repr. size( ); ++ i )
    {
-      u |= ( w << shift );
-      shift += 16;
+      if( repr[i] )
+         return false;
    }
 
-   if( sign > 0 )
-   {
-      if( u >= 0X80000000 )
-         throw std::runtime_error( "cannot make signed, number is too big" );
-      return u;
-   }
-   else
-   { 
-      if( u >= 0X80000001 ) 
-         throw std::runtime_error( "cannot make signed, number is too negative" );
-      return -u; 
-   }
+   return true;
 }
+
 
 double bigint::approximation( ) const
 {

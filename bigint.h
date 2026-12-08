@@ -21,8 +21,8 @@ public:
 
 public: 
    using container = std::vector< word > ; 
-   using iterator = container :: iterator;
    using const_iterator = container :: const_iterator;
+   using iterator = container :: iterator;
 
    container repr; 
       // Least significant word comes first.
@@ -40,7 +40,7 @@ public:
 
    static short int compare( const container& v1, const container& v2 );
       // Is only correct when there are no non-significant
-      // zeroes. 
+      // zeroes. If they are there, they are at the end.
 
    static short int compare( const bigint& i1, const bigint& i2 ); 
 
@@ -106,23 +106,34 @@ public:
    // the estimated result can be too high. 
 
    // We tried different implementations, but it turned out that 
-   // the simplest one, using floating point, is the most
+   // the simplest one, using u64, is the most
    // efficient.
 
+#if 0
    static uint32_t divide_fp( word x1, word x2, word x3, word y1, word y2 )
    {
       return static_cast< uint32_t > (
              ( 65536.0 * 65536.0 * x1 + 65536.0 * x2 + x3 ) /
              ( 65536.0 * y1 + y2 ));
    }
+#endif
 
+   static uint32_t divide_u64( word x1, word x2, word x3, word y1, word y2 )
+   {
+      auto x = ( (uint64_t) x1 << 32 ) | ( (uint64_t) x2 << 16 ) | x3;
+      auto y = ( (uint64_t) y1 << 16 ) | ( (uint64_t) y2 );
+      return x / y;
+   }
 
-   static uint32_t divide( word x1, word x2, word x3, word y1, word y2 );
 
    static container divide( const container& d, container& rest );
       // The most significant bit in d must not be zero.
       // Subtract d from rest as many times as possible.
-      // How many times will be returned. 
+      // The number of times will be returned.
+
+   static word divide( container& repr, word w );
+      // Divide repr by w and return the rest.
+      // We don't reduce the result!
 
    // Ensure that our container has length at least s:
 
@@ -155,11 +166,13 @@ public:
    bigint( ) noexcept
       : sign(1)
    { }
+ 
+   bigint( int64_t i );
 
-   bigint( int16_t );
-   bigint( int32_t );
-   bigint( int64_t );
-
+   template< std::signed_integral T > bigint( T t ) 
+      : bigint( (int64_t) t )
+   { }
+ 
    template< std::unsigned_integral T > bigint( T t )
       : sign(1)
    {

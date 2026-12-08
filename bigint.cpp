@@ -5,7 +5,6 @@
 
 namespace
 {
-
    uint16_t convxdigit( char ch ) 
    {
       if( isdigit(ch) ) 
@@ -22,70 +21,27 @@ namespace
 }
 
 
-bigint::bigint( int16_t x )
+bigint::bigint( int64_t i )
+   : sign( i < 0 ? -1 : 1 )
 {
-   uint16_t u;
-   if( x < 0 )
+   if( i == std::numeric_limits< int64_t > :: min( ))
    {
-      sign = -1;
-      u = -x;      // It fits because u is unsigned.
+      repr. push_back(0);
+      repr. push_back(0);
+      repr. push_back(0);
+      repr. push_back( 0X8000 );
    }
    else
    {
-      sign = 1;
-      u = x;
-   }
-
-   while(u)
-   {
-      repr. push_back( u & 0XFFFF );
-      u >>= 16;
+      if( i < 0 )
+         i = -i;
+      while(i)
+      {
+         repr. push_back( i & 0XFFFF );
+         i >>= 16;
+      }
    }
 }
-
-
-bigint::bigint( int32_t x )
-{
-   uint32_t u;
-   if( x < 0 )
-   {
-      sign = -1;
-      u = -x;      // It fits because y is unsigned.
-   }
-   else
-   {
-      sign = 1;
-      u = x;
-   }
-
-   while(u)
-   {
-      repr. push_back( u & 0XFFFF );
-      u >>= 16;
-   }
-}
-
-
-bigint::bigint( int64_t x )
-{
-   uint64_t u;
-   if( x < 0 )
-   {
-      sign = -1;
-      u = -x;      // It fits because y is unsigned. 
-   }
-   else
-   {
-      sign = 1;
-      u = x;
-   }
-
-   while(u)
-   {
-      repr. push_back( u & 0XFFFF );
-      u >>= 16;
-   }
-} 
 
 
 bigint::bigint( std::string_view s, word base ) 
@@ -157,8 +113,11 @@ bigint::bigint( std::string_view s, word base )
    else 
    {
       if( base < 2 || base > 16 )
-         throw std::runtime_error( "only bases between 2 and 16 can be handled" );
-      
+      {
+         throw std::runtime_error( 
+                              "only bases between 2 and 16 can be handled" );
+      }
+
       while( it != s. end( ))
       {
          char c = *it ++ ;
@@ -166,8 +125,10 @@ bigint::bigint( std::string_view s, word base )
          if( !isspace(c))
          {
             if( !isxdigit(c))
+            {
                throw std::invalid_argument( 
                               "cannot construct bigint, found non-digit" );
+            }
 
             multiply_add( base, convxdigit(c) ); 
          }
@@ -578,118 +539,9 @@ namespace
 }
 
 
-#if 0 
- 
-uint_32_t bigint::divide( word x1, word x2, word x3, word y2, word y3 )
-{
-   word y1 = 0;
-
-   uint32_t result = 0;
-   uint32_t bit = 1;
-
-   while( lesseq( y1, y2, y3, x1, x2, x3 ) && ( y1 & 0X8000 ) == 0 )
-   {
-      bit <<= 1;
-      shiftleft( y1, y2, y3 );
-   }
-
-   while( bit != 0 )
-   {
-      // printf( "bit = %x\n", bit ); 
-      // printf( "X = %x %x %x\n", x1, x2, x3 );
-      // printf( "Y = %x %x %x\n", y1, y2, y3 );
-
-      if( lesseq( y1, y2, y3, x1, x2, x3 ))
-      {
-         subtract( x1, x2, x3, y1, y2, y3 );
-         result |= bit;
-      }
-
-      shiftright( y1, y2, y3 );
-      bit >>= 1;
-   }
-
-   
-   return result;
-}
-
-#endif
-
-
-
-#if 1
-
-// This function can be off by 2. 
-
-uint32_t bigint::divide( word x1, word x2, word x3, word y1, word y2 )
-{
-#if 0 
-   std::cout << "divide : ";
-   std::cout << "[ " << x1 << ", " << x2 << ", " << x3 << " ] / ";
-   std::cout << "[ " << y1 << ", " << y2 << " ]\n";
-#endif 
-   if( x1 == 0 )
-      return (( static_cast< uint32_t > ( x2 ) << 16 ) |
-                static_cast< uint32_t > ( x3 )) /
-             (( static_cast< uint32_t > ( y1 ) << 16 ) |
-                static_cast< uint32_t > ( y2 ));
-
-  
-   if( x1 & 0X8000 )
-   {
-      x3 = x2;
-      x2 = x1;
-      x1 = 0;
-
-      y2 = y1;
-      y1 = 0;
-   }
-     
-   if( x1 & 0X7F80 )
-   {
-      shift( x1, x2, x3, 0X00FF, 8 );
-      shift( y1, y2, 0X00FF, 8 );
-   }
-
-   if( x1 & 0X0078 )
-   {
-      shift( x1, x2, x3, 0X000F, 4 );
-      shift( y1, y2, 0X000F, 4 );
-   }
-
-   if( x1 & 0X0006 )
-   {
-      shift( x1, x2, x3, 0X0003, 2 );
-      shift( y1, y2, 0X0003, 2 );
-   }
-
-   if( x1 )
-   {
-      shift( x1, x2, x3, 0X0001, 1 );
-      shift( y1, y2, 0X0001, 1 );
-   }
-
-#if 0 
-   std::cout << "reduced to "; 
-   std::cout << "[ " << x1 << ", " << x2 << ", " << x3 << " ] / ";
-   std::cout << "[ " << y1 << ", " << y2 << " ]\n";
-#endif 
-
-   uint32_t est = (( static_cast< uint32_t > ( x2 ) << 16 ) | 
-                     static_cast< uint32_t > ( x3 )) / 
-                  (( static_cast< uint32_t > ( y1 ) << 16 ) | 
-                     static_cast< uint32_t > ( y2 ));
-
-   return est; 
-}
-
-#endif 
-   
-   
 bigint::container 
 bigint::divide( const container& d, container& rest )
 {
-   
    if( d. size( ) == 0 || d. back( ) == 0 )
       throw std::runtime_error( "cannot divide by zero" );
 
@@ -727,7 +579,7 @@ bigint::divide( const container& d, container& rest )
          if( d. size( ) > 1 )
             x3 = q2 [ -2 ];
         
-         uint32_t factor = divide_fp( x1, x2, x3, d1, d2 ); 
+         uint32_t factor = divide_u64( x1, x2, x3, d1, d2 ); 
 
          // The estimated factor can be one too high, but we know that
          // the true factor necessarily fits in a single digit:
@@ -753,21 +605,36 @@ bigint::divide( const container& d, container& rest )
 }
 
 
-short int bigint::compare( const_iterator p1, const_iterator p2, size_t len )
+bigint::word bigint::divide( container& repr, word w )
 {
-   while( len )
+   if( w == 0 )
+      throw std::runtime_error( "cannot divide by zero" );
+
+   uint64_t rest = 0;
+   auto p = repr. end( );
+   while( p != repr. begin( )) 
+   {
+      -- p;
+
+      uint64_t val = *p; 
+      val |= ( rest << 16 );
+      *p = val / w;
+      rest = val % w; 
+   }
+   return rest; 
+}
+
+
+short int bigint::compare( const_iterator p1, const_iterator p2, size_t sz )
+{
+   while( sz )
    {
       -- p1;
       -- p2;
-      -- len;
+      -- sz;
 
       if( *p1 != *p2 )
-      {
-         if( *p1 < *p2 ) 
-            return -1;
-         else
-            return 1;
-      }
+         return *p1 < *p2 ? -1 : 1;
    }
    return 0;
 }
@@ -1003,21 +870,23 @@ std::ostream& operator << ( std::ostream& stream, bigint b )
       stream << '-';
    }
 
-   std::string dec;
+   std::string decimal;
    while( !b. iszero( ))
    {
-      uint32_t dig = b. checksum(10); 
-      dec. push_back( dig + '0' );
-      b /= 10;
+      bigint::word digit = bigint::divide( b. repr, 10 );
+      b. reduce( );
+      decimal. push_back( digit + '0' );
    }
+
+   // The number needs to be printed backwards:
  
-   if( dec. size( ))
+   if( decimal. size( ))
    {
-      size_t i = dec. size( );
+      size_t i = decimal. size( );
       while( i != 0 )
       {
          -- i;
-         stream << dec[i];
+         stream << decimal[i];
       }
    }
    else
@@ -1026,9 +895,7 @@ std::ostream& operator << ( std::ostream& stream, bigint b )
    return stream;
  
    for( auto w : b. repr )
-   {
       stream << w << "  ";
-   }
    return stream;
 }
 

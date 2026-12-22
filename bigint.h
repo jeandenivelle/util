@@ -300,26 +300,25 @@ public:
    bool fits_to_signed( uint16_t sz ) const;
       // size in bytes.
 
-   template< std::integral T > T convert( ) const
+   template< std::integral T > bool fits_into( ) const
    {
       if constexpr( std::signed_integral<T> )
-      {
-         if( !fits_to_signed( sizeof(T)) ) 
-            throw std::runtime_error( "convert: number does not fit" );
-      }
+         return fits_to_signed( sizeof(T)); 
 
       if constexpr( std::unsigned_integral<T> )
       {
          if( sign < 0 )
-         {
-            throw std::runtime_error(  
-                              "convert to unsigned: number is negative" );
-         }
+            return false;
 
-         if( !fits_to_unsigned( sizeof(T)) ) 
-            throw std::runtime_error( "convert: number does not fit" ); 
+         return fits_to_unsigned( sizeof(T));
       }
 
+      throw std::logic_error( "fits_into: unknown type" );
+   }
+
+
+   template< std::integral T > T convert( ) const
+   {
       T res = 0;
       uint16_t shift = 0;
       for( auto w : repr )
